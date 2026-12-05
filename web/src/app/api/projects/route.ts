@@ -10,7 +10,7 @@ import { MediaError, probe } from "@/lib/server/media";
 import { createProject, deleteProject, listProjects, projectDir, summarize } from "@/lib/server/storage";
 import { DEFAULT_STYLE, LIMITS, type Project } from "@/lib/types";
 
-export const GET = handle(async () => Response.json({ projects: await listProjects() }));
+export const GET = handle(async (_request: Request) => Response.json({ projects: await listProjects() }));
 
 /**
  * Upload a video. The raw file is the request body (streamed to disk, never
@@ -73,3 +73,10 @@ export const POST = handle(async (request: Request) => {
     throw e;
   }
 });
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: {
+    "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST",
+    "Access-Control-Allow-Headers": "content-type,x-file-name", "Access-Control-Max-Age": "600"
+  } });
+}

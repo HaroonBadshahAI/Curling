@@ -35,8 +35,12 @@ export const mediaUrl = (id: string, kind: "preview" | "poster" | "waveform", v?
 /** Upload with progress (fetch has no upload progress). */
 export function uploadVideo(file: File, onProgress: (loaded: number, total: number) => void): { promise: Promise<ProjectSummary>; abort: () => void } {
   const xhr = new XMLHttpRequest();
-  const promise = new Promise<ProjectSummary>((resolve, reject) => {
-    xhr.open("POST", "/api/projects");
+  const controller = new AbortController();
+  const promise = fetch("/api/upload-target", { method: "POST", signal: controller.signal })
+    .then(r => json<{ url: string }>(r))
+    .then(({ url }) => new Promise<ProjectSummary>((resolve, reject) => {
+    if (controller.signal.aborted) return reject(new ApiError(0, "Upload cancelled."));
+    xhr.open("POST", url);
     xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
     xhr.setRequestHeader("content-type", "application/octet-stream");
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded, e.total);
@@ -49,8 +53,8 @@ export function uploadVideo(file: File, onProgress: (loaded: number, total: numb
     xhr.onerror = () => reject(new ApiError(0, "Network error during upload."));
     xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
     xhr.send(file);
-  });
-  return { promise, abort: () => xhr.abort() };
+  }));
+  return { promise, abort: () => { controller.abort(); xhr.abort(); } };
 }
 
 /** Read duration/size of a local video before uploading (fast, client-side). */

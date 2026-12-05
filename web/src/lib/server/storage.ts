@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { workspace } from "./worker";
 import { CONFIG } from "./config";
 import type { Project, ProjectSummary } from "../types";
 
@@ -9,7 +10,7 @@ export class NotFoundError extends Error {}
 
 export function projectDir(id: string): string {
   if (!ID_RE.test(id)) throw new NotFoundError("Invalid project id");
-  return path.join(CONFIG.dataDir, "projects", id);
+  return path.join(CONFIG.dataDir, workspace.getStore() ?? "", "projects", id);
 }
 
 export const projectFile = (id: string, name: string) => {
@@ -72,7 +73,7 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
-  const base = path.join(CONFIG.dataDir, "projects");
+  const base = path.join(CONFIG.dataDir, workspace.getStore() ?? "", "projects");
   let ids: string[] = [];
   try {
     ids = await fs.readdir(base);

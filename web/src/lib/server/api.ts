@@ -1,3 +1,4 @@
+import { authorizedWorkspace, forward, workspace } from "./worker";
 import { NotFoundError } from "./storage";
 import { DEFAULT_STYLE, type CaptionStyle, type Word } from "../types";
 
@@ -17,6 +18,17 @@ export function errorResponse(e: unknown): Response {
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A) => {
     try {
+      const req = args[0] as Request;
+      const key = process.env.CUELINE_WORKER_KEY;
+      if (key) {
+        const owner = authorizedWorkspace(req, key);
+        if (!owner) return Response.json({ error: "Invalid or expired link." }, { status: 403 });
+        const res = await workspace.run(owner, () => fn(...args));
+        res.headers.set("Access-Control-Allow-Origin", "*");
+        res.headers.set("Cache-Control", "private, no-store");
+        return res;
+      }
+      if (process.env.VERCEL) return await forward(req);
       return await fn(...args);
     } catch (e) {
       return errorResponse(e);
