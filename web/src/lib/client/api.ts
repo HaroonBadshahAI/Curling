@@ -1,0 +1,84 @@
+"use client";
+import type { Project, ProjectSummary } from "../types";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function json<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `Request failed (${res.status}).`);
+  return data as T;
+}
+
+export const api = {
+  list: () => fetch("/api/projects", { cache: "no-store" }).then((r) => json<{ projects: ProjectSummary[] }>(r)).then((d) => d.projects),
+  get: (id: string) => fetch(`/api/projects/${id}`, { cache: "no-store" }).then((r) => json<{ project: Project }>(r)).then((d) => d.project),
+  patch: (id: string, body: Record<string, unknown>) =>
+    fetch(`/api/projects/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => json<{ project: Project }>(r)).then((d) => d.project),
+  remove: (id: string) => fetch(`/api/projects/${id}`, { method: "DELETE" }).then((r) => json<void>(r)),
+  align: (id: string, script: string) =>
+    fetch(`/api/projects/${id}/align`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script }) })
+      .then((r) => json<{ project: Project }>(r)).then((d) => d.project),
+  render: (id: string, quality: "1080p" | "original") =>
+    fetch(`/api/projects/${id}/render`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quality }) })
+      .then((r) => json<{ project: Project }>(r)).then((d) => d.project),
+};
+
+export const mediaUrl = (id: string, kind: "preview" | "poster" | "waveform", v?: number) =>
+  `/api/projects/${id}/media/${kind}${v ? `?v=${v}` : ""}`;
+
+/** Upload with progress (fetch has no upload progress). */
+export function uploadVideo(file: File, onProgress: (loaded: number, total: number) => void): { promise: Promise<ProjectSummary>; abort: () => void } {
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise<ProjectSummary>((resolve, reject) => {
+    xhr.open("POST", "/api/projects");
+    xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+    xhr.setRequestHeader("content-type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded, e.total);
+    xhr.onload = () => {
+      let data: { project?: ProjectSummary; error?: string } = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* ignore */ }
+      if (xhr.status >= 200 && xhr.status < 300 && data.project) resolve(data.project);
+      else reject(new ApiError(xhr.status, data.error ?? "Upload failed. Please try again."));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Network error during upload."));
+    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+    xhr.send(file);
+  });
+  return { promise, abort: () => xhr.abort() };
+}
+
+/** Read duration/size of a local video before uploading (fast, client-side). */
+export function readVideoMeta(file: File): Promise<{ duration: number; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    const done = (r: { duration: number; width: number; height: number } | null) => { URL.revokeObjectURL(url); resolve(r); };
+    v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? { duration: v.duration, width: v.videoWidth, height: v.videoHeight } : null);
+    v.onerror = () => done(null); // e.g. HEVC in some browsers – the server will validate
+    setTimeout(() => done(null), 6000);
+    v.src = url;
+  });
+}
+
+export function relativeTime(ts: number): string {
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 45) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d} d ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export const formatBytes = (n: number) =>
+  n < 1024 ** 2 ? `${(n / 1024).toFixed(0)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;

@@ -1,0 +1,3 @@
+What if your AI agent could do the work without locking you into one model?
+Meet Nod, a free, open-source personal agent from n8n Labs.
+It's a separate app, so you don't need an n8n account or a workflow.

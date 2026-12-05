@@ -1,0 +1,12 @@
+# runtime data (uploads, renders)
+/data/
+# web
+web/node_modules/
+web/.next/
+web/next-env.d.ts
+# python
+__pycache__/
+*.pyc
+.venv/
+# test media (large)
+aligner/tests/fixtures/*.mov
