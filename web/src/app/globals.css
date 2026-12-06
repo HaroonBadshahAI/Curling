@@ -80,3 +80,39 @@ input[type="range"].range::-moz-range-thumb { width: 14px; height: 14px; border:
 
 .focus-ring { outline: none; }
 .focus-ring:focus-visible { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px rgb(255 106 26 / 0.7); }
+
+.studio-intro {
+  display: grid;
+  align-items: center;
+  gap: clamp(2rem, 7vw, 6rem);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+  padding: clamp(3rem, 7vw, 6rem) 0;
+}
+.studio-intro h1 { font-size: clamp(3.7rem, 6vw, 6rem); line-height: .9; letter-spacing: -.065em; }
+.studio-intro h1 span { color: #ff945b; }
+.studio-drop {
+  background-image: radial-gradient(ellipse at 50% 0%, rgb(255 130 68 / .09), transparent 65%),
+    radial-gradient(circle, rgb(255 255 255 / .08) .7px, transparent .9px);
+  background-size: auto, 12px 12px;
+}
+.studio-panels { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(245px, .85fr) minmax(0, 2fr) minmax(260px, .85fr); padding: 10px; gap: 8px; }
+.studio-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 12px; }
+.studio-stage { background-color: #141416; background-image: radial-gradient(circle, #343438 .8px, transparent 1px); background-size: 14px 14px; }
+.studio-preview > div:last-child > div:last-child { background-color: var(--color-surface); }
+.studio-tab { color: var(--color-fg-2); border: 1px solid var(--color-line); }
+.studio-tab[aria-pressed=true] { color: #ffad80; border-color: #8b5233; background: #30221b; }
+@media (max-width: 1023px) {
+  .studio-panels { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+  .studio-panels[data-panel=Preview] :is(.studio-captions,.studio-style),
+  .studio-panels[data-panel=Captions] :is(.studio-preview,.studio-style),
+  .studio-panels[data-panel=Style] :is(.studio-preview,.studio-captions) { display: none; }
+}
+@media (max-width: 639px) {
+  .studio-intro { grid-template-columns: 1fr; gap: 1.5rem; padding: 2rem 0; }
+  .studio-intro h1 { font-size: 3.1rem; }
+  .studio-intro h1 br { display: none; }
+  .studio-intro h1 span::before { content: " "; }
+  .studio-editor > header { height: auto; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .studio-actions { flex-basis: 100%; }
+  .studio-actions > :nth-last-child(2) { margin-left: auto; }
+}

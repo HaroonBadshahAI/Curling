@@ -43,11 +43,11 @@ const PageCard = memo(function PageCard({ page, active }: { page: CaptionPage; a
   return (
     <div data-page={page.index}
       className={cn("group relative rounded-xl border px-3 pt-2 pb-2.5 transition-colors",
-        active ? "border-accent/40 bg-accent/[0.07]" : "border-transparent hover:border-line-2 hover:bg-surface-2")}>
+        active ? "border-accent/55 bg-accent/[0.08]" : "border-line bg-surface hover:border-line-2 hover:bg-surface-2")}>
       <div className="flex items-center gap-2 text-[11px]">
         <span className={cn("tabular font-semibold", active ? "text-accent" : "text-fg-3")}>{page.index + 1}</span>
         <span className="tabular text-fg-3">{formatClock(page.start, true)} – {formatClock(last.end, true)}</span>
-        <div className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        <div className="ml-auto flex gap-0.5 opacity-100 transition-opacity lg:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
           {page.index > 0 && (
             <button title="Join with previous caption" aria-label="Join with previous caption"
               onClick={() => useEditor.getState().mergeIntoPrevious(page.words[0].id)}
@@ -57,7 +57,7 @@ const PageCard = memo(function PageCard({ page, active }: { page: CaptionPage; a
             className="focus-ring rounded p-1 text-fg-3 hover:bg-surface-3 hover:text-fg"><Play className="size-3.5" /></button>
         </div>
       </div>
-      <p className="mt-1 text-[14px] leading-[1.75]">
+      <p className="mt-1 text-[15px] leading-[1.65]">
         {page.words.map((w) => <WordChip key={w.id} w={w} />)}
       </p>
     </div>

@@ -22,7 +22,7 @@ export function WordInspector() {
   }
   const st = useEditor.getState();
   return (
-    <div className="flex h-12 shrink-0 items-center gap-3 border-t border-line bg-surface px-3">
+    <div className="flex h-12 shrink-0 items-center gap-3 overflow-x-auto whitespace-nowrap border-t border-line bg-surface px-3">
       <span className="max-w-[180px] truncate rounded-md bg-accent px-2 py-1 text-[12.5px] font-semibold text-white" title={w.text}>{w.text}</span>
       <TimeField label="Start" value={w.start} onChange={(v) => st.setWordTiming(w.id, v, w.end)} onNudge={(d) => st.setWordTiming(w.id, w.start + d, w.end, `ns:${w.id}`)} />
       <TimeField label="End" value={w.end} onChange={(v) => st.setWordTiming(w.id, w.start, v)} onNudge={(d) => st.setWordTiming(w.id, w.start, w.end + d, `ne:${w.id}`)} />

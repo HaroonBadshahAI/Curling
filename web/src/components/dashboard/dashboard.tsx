@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, mediaUrl, relativeTime } from "@/lib/client/api";
 import { formatClock } from "@/lib/captions";
-import { LIMITS, type ProjectSummary } from "@/lib/types";
+import { type ProjectSummary } from "@/lib/types";
 import { Logo } from "../brand/logo";
 import { Button, Dialog, Menu, MenuItem } from "../ui/controls";
 import { toast } from "../ui/toast";
@@ -40,41 +40,31 @@ export function Dashboard() {
     return () => clearInterval(t);
   }, [projects, load]);
 
-  const empty = projects !== null && projects.length === 0;
 
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Logo />
-          <span className="hidden items-center gap-1.5 rounded-full border border-line-2 px-2.5 py-1 text-[11.5px] text-fg-2 sm:flex">
-            <span className="size-1.5 rounded-full bg-ok" /> Runs locally · no AI models
-          </span>
+          <a href="#projects" className="focus-ring rounded-md px-3 py-2 text-sm text-fg-2 hover:text-fg">Projects</a>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 pb-24">
-        <section className={empty ? "pt-16 pb-10" : "pt-10 pb-8"}>
-          <div className="max-w-2xl">
-            <h1 className="font-display text-[34px] leading-[1.1] font-extrabold tracking-[-0.025em] text-fg sm:text-[42px]">
-              Captions that land on <span className="text-accent">every word.</span>
-            </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-fg-2">
-              Upload a video and paste the narration script. Cueline syncs each word to the voiceover, so you can fine-tune and export in minutes.
-            </p>
+        <section className="studio-intro">
+          <div className="studio-intro-copy">
+            <h1 className="font-display font-extrabold">Caption<br /><span>studio</span></h1>
+            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-fg-2">Upload your video, add the narration script, and fine-tune each word on the timeline.</p>
           </div>
-          <div className="mt-8">
-            <UploadDropzone />
-          </div>
-          {empty && <HowItWorks />}
+          <UploadDropzone />
         </section>
-
+        <div id="projects" className="scroll-mt-20">
         {projects === null ? (
           <SkeletonGrid />
         ) : projects.length > 0 ? (
           <section>
             <div className="mb-4 flex items-baseline justify-between">
-              <h2 className="text-[15px] font-semibold text-fg">Projects</h2>
+              <h2 className="font-display text-xl font-bold text-fg">Your projects</h2>
               <span className="text-[12.5px] text-fg-3">{projects.length} {projects.length === 1 ? "project" : "projects"}</span>
             </div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -83,7 +73,13 @@ export function Dashboard() {
               ))}
             </div>
           </section>
-        ) : null}
+        ) : (
+          <section>
+            <h2 className="font-display text-xl font-bold">Your projects</h2>
+            <p className="mt-3 border-t border-line py-5 text-sm text-fg-2">Videos you upload in this browser will appear here.</p>
+          </section>
+        )}
+        </div>
       </main>
 
       {renaming && <RenameDialog key={renaming.id} project={renaming} onClose={() => setRenaming(null)} onDone={load} />}
@@ -175,25 +171,6 @@ function RenameDialog({ project, onClose, onDone }: { project: ProjectSummary; o
       <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()}
         className="focus-ring h-10 w-full rounded-lg border border-line-2 bg-bg px-3 text-[14px] text-fg" />
     </Dialog>
-  );
-}
-
-function HowItWorks() {
-  const steps = [
-    { n: "1", t: "Upload your video", d: `Any talking video up to ${LIMITS.maxDurationSec} seconds. Vertical or horizontal.` },
-    { n: "2", t: "Paste the script", d: "The exact narration. Line breaks become natural caption breaks." },
-    { n: "3", t: "Sync, refine, export", d: "Every word is timed to the voice. Adjust anything, then export MP4 or subtitles." },
-  ];
-  return (
-    <div className="mt-8 grid gap-4 sm:grid-cols-3">
-      {steps.map((s) => (
-        <div key={s.n} className="rounded-xl border border-line bg-surface/60 p-4">
-          <span className="flex size-6 items-center justify-center rounded-md bg-accent-soft text-[12px] font-semibold text-accent">{s.n}</span>
-          <p className="mt-3 text-[13.5px] font-medium text-fg">{s.t}</p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-fg-2">{s.d}</p>
-        </div>
-      ))}
-    </div>
   );
 }
 

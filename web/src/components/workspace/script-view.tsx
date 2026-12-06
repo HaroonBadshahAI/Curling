@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, CheckCircle2, FileText, Info, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, Film, Info, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "@/lib/client/api";
 import { formatClock } from "@/lib/captions";
@@ -28,6 +28,7 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
   const area = useRef<HTMLTextAreaElement>(null);
   const words = countWords(script);
   const fit = scriptFit(words, project.media.duration);
+  const preparing = project.status === "preparing";
   const portrait = project.media.height > project.media.width;
 
   useEffect(() => { area.current?.focus(); }, []);
@@ -40,7 +41,7 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
   }, [script, project.id, project.script]);
 
   const sync = async () => {
-    if (!words || busy) return;
+    if (!words || busy || preparing) return;
     setBusy(true);
     try {
       onStarted(await api.align(project.id, script));
@@ -57,20 +58,24 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
   };
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex min-h-dvh flex-col lg:h-dvh">
       <WorkspaceHeader title={project.name} subtitle={`${formatClock(project.media.duration)} · ${project.media.width}×${project.media.height}`} right={<Stepper step={2} />} />
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(460px,560px)]">
-        <section className="flex min-h-0 items-center justify-center bg-bg p-8">
-          <video
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(460px,560px)]">
+        <section className="studio-stage flex min-h-40 items-center justify-center rounded-2xl border border-line p-4 lg:min-h-0">
+          {preparing ? <div role="status" className="text-center">
+            <Film className="mx-auto mb-3 size-6 text-accent" />
+            <p className="text-sm font-semibold">{project.job?.stage ?? "Preparing preview"}</p>
+            <p className="mt-2 text-xs text-fg-2">You can add your script now.</p>
+          </div> : <video
             src={mediaUrl(project.id, "preview")}
             poster={mediaUrl(project.id, "poster")}
             controls
             playsInline
-            className={`rounded-xl border border-line bg-black shadow-2xl ${portrait ? "h-full max-h-[calc(100vh-10rem)]" : "w-full max-w-3xl"}`}
-          />
+            className={`rounded-xl border border-line bg-black shadow-2xl ${portrait ? "max-h-[28dvh] lg:max-h-full" : "max-h-[28dvh] w-full max-w-3xl lg:max-h-full"}`}
+          />}
         </section>
 
-        <section className="flex min-h-0 flex-col border-l border-line bg-surface">
+        <section className="flex min-h-0 flex-col rounded-2xl border border-line bg-surface">
           <div className="border-b border-line px-6 py-5">
             <h1 className="text-[17px] font-semibold">Paste the narration script</h1>
             <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
@@ -92,7 +97,7 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
               maxLength={LIMITS.maxScriptChars}
               onChange={(e) => setScript(e.target.value)}
               onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void sync(); }}
-              placeholder={"What if your AI agent could do the work without locking you into one model?\nMeet Nod, a free, open-source personal agent…"}
+              placeholder="Paste the words spoken in your video…"
               spellCheck
               className="focus-ring min-h-[220px] flex-1 resize-none rounded-xl border border-line-2 bg-bg p-4 text-[14.5px] leading-[1.7] text-fg placeholder:text-fg-3/70"
             />
@@ -119,8 +124,8 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
             </ul>
             <div className="flex items-center justify-between">
               <span className="hidden items-center gap-1.5 text-[12px] text-fg-3 sm:flex"><Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> to sync</span>
-              <Button variant="primary" size="lg" onClick={sync} loading={busy} disabled={!words} icon={<Sparkles className="size-4" />}>
-                Sync captions
+              <Button variant="primary" size="lg" onClick={sync} loading={busy} disabled={!words || preparing} icon={<Sparkles className="size-4" />}>
+                {preparing ? "Preparing preview…" : "Sync captions"}
               </Button>
             </div>
           </div>

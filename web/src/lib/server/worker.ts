@@ -8,13 +8,12 @@ const signature = (key: string, ...parts: string[]) =>
   createHmac("sha256", key).update(JSON.stringify(parts)).digest("hex");
 
 async function workerOrigin() {
+  if (cached && cached.until > Date.now()) return cached.origin;
   const sandbox = await Sandbox.get({ name: "cueline-media", resume: true });
   if (sandbox.snapshotExpiration !== 0) {
     await sandbox.update({ snapshotExpiration: 0, keepLastSnapshots: { count: 1, expiration: 0 } });
   }
   const origin = sandbox.domain(3000);
-  // Check once per process and session. flock prevents simultaneous cold starts.
-  if (cached?.origin === origin && cached.until > Date.now()) return origin;
   const start = await sandbox.runCommand("bash", ["-lc",
     "cd /vercel/app/web && mountpoint -q /mnt/media && test -n \"$CUELINE_WORKER_KEY\" && " +
     "flock -o /tmp/cueline-start.lock bash -c 'if ! curl -fsS http://localhost:3000/ >/dev/null; then " +
@@ -22,7 +21,7 @@ async function workerOrigin() {
     "for i in {1..60}; do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 0.25; done; exit 1; fi' 9>/dev/null"
   ]);
   if (start.exitCode !== 0) throw new Error("Media worker did not start");
-  cached = { origin, until: Date.now() + 30000 };
+  cached = { origin, until: Math.min(Date.now() + 30000, (sandbox.expiresAt?.getTime() ?? Date.now()) - 5000) };
   return origin;
 }
 let cached: { origin: string; until: number } | undefined;
@@ -70,5 +69,13 @@ export async function forward(request: Request) {
   responseHeaders.delete("content-encoding");
   responseHeaders.delete("content-length");
   responseHeaders.set("Cache-Control", "private, no-store");
+  if (upstream.ok && request.method === "GET" && path === "/api/projects" && cached && cached.until - Date.now() > 5000) {
+    const target = new URL(url);
+    const owner = target.searchParams.get("owner")!;
+    const expires = target.searchParams.get("expires")!;
+    target.searchParams.set("sig", signature(process.env.CUELINE_GATEWAY_KEY!, "POST", path, owner, expires));
+    responseHeaders.set("x-cueline-upload", target.href);
+    responseHeaders.set("x-cueline-upload-ttl", String(cached.until - Date.now()));
+  }
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }

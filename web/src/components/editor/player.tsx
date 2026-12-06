@@ -22,6 +22,7 @@ export function Player({ media }: { media: MediaInfo }) {
     if (!el) return;
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect;
+          if (!width || !height) return;
       const w = Math.min(width, height * aspect);
       setBox({ w: Math.floor(w), h: Math.floor(w / aspect) });
     });

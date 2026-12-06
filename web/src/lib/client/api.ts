@@ -14,8 +14,32 @@ async function json<T>(res: Response): Promise<T> {
   return data as T;
 }
 
+let target: { url: string; until: number } | undefined;
+let listing: Promise<ProjectSummary[]> | undefined;
+
+function listProjects() {
+  if (!listing) {
+    const started = Date.now();
+    listing = fetch("/api/projects", { cache: "no-store" }).then(async response => {
+      const data = await json<{ projects: ProjectSummary[] }>(response);
+      const url = response.headers.get("x-cueline-upload");
+      if (url) target = { url, until: started + Number(response.headers.get("x-cueline-upload-ttl")) };
+      return data.projects;
+    }).finally(() => { listing = undefined; });
+  }
+  return listing;
+}
+
+async function uploadTarget(signal: AbortSignal) {
+  if (listing) await listing.catch(() => undefined);
+  signal.throwIfAborted();
+  if (target && target.until > Date.now()) return target;
+  const response = await fetch("/api/upload-target", { method: "POST", signal });
+  return json<{ url: string }>(response);
+}
+
 export const api = {
-  list: () => fetch("/api/projects", { cache: "no-store" }).then((r) => json<{ projects: ProjectSummary[] }>(r)).then((d) => d.projects),
+  list: listProjects,
   get: (id: string) => fetch(`/api/projects/${id}`, { cache: "no-store" }).then((r) => json<{ project: Project }>(r)).then((d) => d.project),
   patch: (id: string, body: Record<string, unknown>) =>
     fetch(`/api/projects/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
@@ -33,11 +57,10 @@ export const mediaUrl = (id: string, kind: "preview" | "poster" | "waveform", v?
   `/api/projects/${id}/media/${kind}${v ? `?v=${v}` : ""}`;
 
 /** Upload with progress (fetch has no upload progress). */
-export function uploadVideo(file: File, onProgress: (loaded: number, total: number) => void): { promise: Promise<ProjectSummary>; abort: () => void } {
+export function uploadVideo(file: File, onProgress: (loaded: number, total: number) => void, onTransfer: () => void): { promise: Promise<ProjectSummary>; abort: () => void } {
   const xhr = new XMLHttpRequest();
   const controller = new AbortController();
-  const promise = fetch("/api/upload-target", { method: "POST", signal: controller.signal })
-    .then(r => json<{ url: string }>(r))
+  const promise = uploadTarget(controller.signal)
     .then(({ url }) => new Promise<ProjectSummary>((resolve, reject) => {
     if (controller.signal.aborted) return reject(new ApiError(0, "Upload cancelled."));
     xhr.open("POST", url);
@@ -52,6 +75,7 @@ export function uploadVideo(file: File, onProgress: (loaded: number, total: numb
     };
     xhr.onerror = () => reject(new ApiError(0, "Network error during upload."));
     xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+    onTransfer();
     xhr.send(file);
   }));
   return { promise, abort: () => { controller.abort(); xhr.abort(); } };
@@ -64,10 +88,10 @@ export function readVideoMeta(file: File): Promise<{ duration: number; width: nu
     const v = document.createElement("video");
     v.preload = "metadata";
     v.muted = true;
-    const done = (r: { duration: number; width: number; height: number } | null) => { URL.revokeObjectURL(url); resolve(r); };
+    const done = (r: { duration: number; width: number; height: number } | null) => { clearTimeout(timer); v.onloadedmetadata = v.onerror = null; URL.revokeObjectURL(url); resolve(r); };
     v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? { duration: v.duration, width: v.videoWidth, height: v.videoHeight } : null);
     v.onerror = () => done(null); // e.g. HEVC in some browsers – the server will validate
-    setTimeout(() => done(null), 6000);
+    const timer = setTimeout(() => done(null), 900);
     v.src = url;
   });
 }

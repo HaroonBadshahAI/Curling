@@ -23,6 +23,7 @@ export function Editor({ initial: initialProp, live, onReload }: { initial: Proj
     useEditor.getState().init(initialProp); // idempotent: safe if React runs it twice
     return initialProp;
   });
+  const [panel, setPanel] = useState<"Preview" | "Captions" | "Style">("Preview");
   const [resyncOpen, setResyncOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
@@ -40,7 +41,7 @@ export function Editor({ initial: initialProp, live, onReload }: { initial: Proj
   }, [live.status, live.error, initial.id, onReload]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="studio-editor flex h-dvh flex-col overflow-hidden">
       <TopBar
         project={initial}
         onResync={() => setResyncOpen(true)}
@@ -48,12 +49,22 @@ export function Editor({ initial: initialProp, live, onReload }: { initial: Proj
         onShortcuts={() => setKeysOpen(true)}
         flush={flush}
       />
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[320px] shrink-0 flex-col border-r border-line bg-surface xl:w-[360px]"><CaptionList /></aside>
-        <main className="flex min-w-0 flex-1 flex-col bg-bg">
+      <nav aria-label="Studio panels" className="flex shrink-0 gap-1 px-2 pt-2 lg:hidden">
+        {(["Preview", "Captions", "Style"] as const).map(name => (
+          <button key={name} aria-pressed={panel === name} onClick={() => setPanel(name)}
+            className="studio-tab focus-ring flex-1 rounded-lg px-3 py-2 text-sm font-medium">{name}</button>
+        ))}
+      </nav>
+      <div className="studio-panels" data-panel={panel}>
+        <aside className="studio-pane studio-captions"><CaptionList /></aside>
+        <main className="studio-pane studio-stage studio-preview">
+          <div className="hidden shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3 lg:flex">
+            <h2 className="text-[13px] font-semibold">Preview</h2>
+            <span className="tabular font-mono text-[11px] text-fg-2">{initial.media.width} × {initial.media.height}</span>
+          </div>
           <Player media={initial.media} />
         </main>
-        <aside className="hidden w-[300px] shrink-0 flex-col border-l border-line bg-surface lg:flex"><StylePanel /></aside>
+        <aside className="studio-pane studio-style"><StylePanel /></aside>
       </div>
       <WordInspector />
       <Timeline />
@@ -99,7 +110,7 @@ function TopBar({ project, onResync, onExportVideo, onShortcuts, flush }: {
       title={<NameField id={project.id} name={name} />}
       subtitle={<span className="flex items-center gap-2">{formatClock(project.media.duration)} · {project.media.width}×{project.media.height} <SaveIndicator /></span>}
       right={
-        <div className="flex items-center gap-1">
+        <div className="studio-actions flex items-center gap-1">
           <IconButton label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => useEditor.getState().undo()}><Undo2 /></IconButton>
           <IconButton label="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => useEditor.getState().redo()}><Redo2 /></IconButton>
           <IconButton label="Keyboard shortcuts (?)" onClick={onShortcuts}><Keyboard /></IconButton>

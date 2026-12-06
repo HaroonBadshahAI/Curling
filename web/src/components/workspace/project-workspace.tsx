@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/client/api";
 import type { Project } from "@/lib/types";
 import { Editor } from "../editor/editor";
 import { Button } from "../ui/controls";
-import { PreparingView, SyncingView } from "./progress-views";
+import { SyncingView } from "./progress-views";
 import { ScriptView } from "./script-view";
 
 /** Loads a project and shows the right step for its status. */
@@ -39,18 +39,18 @@ export function ProjectWorkspace({ id }: { id: string }) {
   const busy = project?.status === "preparing" || project?.status === "aligning";
   useEffect(() => {
     if (!busy) return;
+    let active = true;
     const tick = async () => {
       await load();
-      timer.current = setTimeout(tick, 600);
+      if (active) timer.current = setTimeout(tick, 600);
     };
     timer.current = setTimeout(tick, 600);
-    return () => { if (timer.current) clearTimeout(timer.current); };
+    return () => { active = false; if (timer.current) clearTimeout(timer.current); };
   }, [busy, load]);
 
   if (error) return <FullMessage title="Project unavailable" body={error} />;
   if (!project) return <div className="flex h-screen items-center justify-center"><div className="size-6 animate-spin rounded-full border-2 border-line-2 border-t-accent" /></div>;
 
-  if (project.status === "preparing") return <PreparingView project={project} />;
   if (project.status === "error") return <FullMessage title="This video couldn't be prepared" body={project.error ?? "Unknown error."} />;
   // First sync shows the full progress screen; a re-sync keeps the editor open with an overlay.
   if (project.status === "aligning" && !project.words.length) return <SyncingView project={project} />;
