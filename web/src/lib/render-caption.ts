@@ -2,6 +2,7 @@
 // export (@napi-rs/canvas). Keeping this single source of truth guarantees the
 // exported video looks exactly like the editor preview.
 import { entranceTransform, ENTRANCE_FRAMES } from "./caption-motion";
+import { captionFace } from "./caption-fonts";
 import { displayText, layoutLines } from "./captions";
 import type { CaptionPage, CaptionStyle } from "./types";
 
@@ -40,7 +41,7 @@ export interface CaptionBox { x: number; y: number; w: number; h: number }
 
 /** Builds a CSS font string. The server passes its own (per-weight font families). */
 export type FontResolver = (style: CaptionStyle, px: number) => string;
-const defaultFont: FontResolver = (style, px) => `${style.fontWeight} ${px}px ${CAPTION_FONT_STACK(style)}`;
+const defaultFont: FontResolver = (style, px) => `${px}px "${captionFace(style.fontFamily, style.fontWeight).alias}"`;
 
 /**
  * Draw one caption page.
@@ -56,9 +57,12 @@ export function drawCaption(
   style: CaptionStyle,
   resolveFont: FontResolver = defaultFont,
   phase = ENTRANCE_FRAMES,
+  underline = 1,
 ): CaptionBox | null {
   if (!page.words.length) return null;
-  const lines = layoutLines(page.words, style.maxCharsPerLine);
+  const shown = style.motion === "cut" ? page.words.filter(w => w.id === activeWordId) : page.words;
+  if (!shown.length) return null;
+  const lines = layoutLines(shown, style.maxCharsPerLine);
 
   let fontPx = (style.fontSize / 100) * H;
   const fontFor = (px: number) => resolveFont(style, px);
@@ -96,7 +100,7 @@ export function drawCaption(
 
   ctx.save();
   const motion = entranceTransform(style.motion, phase);
-  if (style.motion === "pop" || style.motion === "rise") {
+  if (style.motion === "pop" || style.motion === "rise" || style.motion === "dissolve") {
     const centerY = top + blockH / 2;
     ctx.translate(W / 2, centerY + motion.rise * fontPx);
     ctx.scale(motion.scale, motion.scale);
@@ -144,7 +148,13 @@ export function drawCaption(
         ctx.shadowBlur = fontPx * 0.25;
         ctx.shadowOffsetY = fontPx * 0.06;
       }
-      ctx.fillStyle = isActive && style.highlightMode === "color" ? style.highlightColor : style.textColor;
+      if (isActive && style.highlightMode === "underline" && underline > 0) {
+        ctx.fillStyle = style.highlightColor;
+        ctx.beginPath();
+        ctx.roundRect(x, cy + fontPx * 0.53, ww * underline, fontPx * 0.085, fontPx * 0.04);
+        ctx.fill();
+      }
+      ctx.fillStyle = w.accentColor ?? (isActive && style.highlightMode === "color" ? style.highlightColor : style.textColor);
       // optical vertical centering for caps-heavy fonts
       ctx.fillText(displayText(w.text, style), x + m.pad, cy + fontPx * 0.04);
       ctx.shadowBlur = 0;

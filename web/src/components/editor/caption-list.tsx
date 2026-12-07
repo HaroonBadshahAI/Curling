@@ -3,10 +3,11 @@ import { ArrowUpToLine, Play } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { buildPages, formatClock, pageAt } from "@/lib/captions";
 import type { CaptionPage, Word } from "@/lib/types";
+import { Readability } from "./readability";
 import { cn } from "../ui/cn";
 import { player, useEditor } from "./store";
 
-export function CaptionList() {
+export function CaptionList({ width, height }: { width: number; height: number }) {
   const words = useEditor((s) => s.words);
   const breaks = useEditor((s) => s.breaks);
   const pages = useMemo(() => buildPages(words, breaks), [words, breaks]);
@@ -26,6 +27,7 @@ export function CaptionList() {
         <h2 className="text-[13px] font-semibold">Captions</h2>
         <span className="text-[12px] text-fg-3">{pages.length} captions · {words.length} words</span>
       </div>
+      <Readability pages={pages} width={width} height={height} />
       {flagged > 0 && (
         <p className="mx-3 mt-3 rounded-lg border border-warn/25 bg-warn/[0.07] px-3 py-2 text-[12px] leading-relaxed text-warn">
           {flagged} {flagged === 1 ? "word is" : "words are"} marked for a quick check. Listen and adjust if needed.

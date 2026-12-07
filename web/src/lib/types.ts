@@ -24,14 +24,15 @@ export interface Word {
   start: number;      // seconds
   end: number;        // seconds
   line: number;       // script line the word came from
+  accentColor?: string;
   confidence: number; // 0..1 – low values are flagged for review
 }
 
 export type CaptionPosition = "top" | "middle" | "bottom";
-export type HighlightMode = "none" | "color" | "box";
+export type HighlightMode = "none" | "color" | "box" | "underline";
 
 export interface CaptionStyle {
-  motion?: "none" | "pop" | "rise" | "reveal";
+  motion?: "none" | "pop" | "rise" | "reveal" | "cut" | "dissolve";
   fontFamily: string;
   fontWeight: number;
   fontSize: number;        // % of video height

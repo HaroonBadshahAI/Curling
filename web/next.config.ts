@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // right default. (Cache Components / partial prefetching are not used.)
   // Native module used to draw captions for the MP4 export.
   serverExternalPackages: ["@napi-rs/canvas"],
+  async headers() {
+    return [{ source: "/:path*", headers: [
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+    ] }];
+  },
   turbopack: {
     rules: {
       "*.css": {

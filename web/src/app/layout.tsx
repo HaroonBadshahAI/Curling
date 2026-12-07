@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "@/components/ui/toast";
+import { captionFontCss } from "@/lib/caption-fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
       <head>
+        <style>{captionFontCss}</style>
         <link rel="preload" href="/fonts/InterDisplay-ExtraBold.otf" as="font" type="font/otf" crossOrigin="" />
       </head>
       <body className="min-h-full">

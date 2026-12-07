@@ -53,7 +53,7 @@ export const api = {
       .then((r) => json<{ project: Project }>(r)).then((d) => d.project),
 };
 
-export const mediaUrl = (id: string, kind: "preview" | "poster" | "waveform", v?: number) =>
+export const mediaUrl = (id: string, kind: "preview" | "poster" | "waveform" | "speech", v?: number) =>
   `/api/projects/${id}/media/${kind}${v ? `?v=${v}` : ""}`;
 
 /** Upload with progress (fetch has no upload progress). */

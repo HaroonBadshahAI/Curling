@@ -56,7 +56,7 @@ export function Editor({ initial: initialProp, live, onReload }: { initial: Proj
         ))}
       </nav>
       <div className="studio-panels" data-panel={panel}>
-        <aside className="studio-pane studio-captions"><CaptionList /></aside>
+        <aside className="studio-pane studio-captions"><CaptionList width={initial.media.width} height={initial.media.height} /></aside>
         <main className="studio-pane studio-stage studio-preview">
           <div className="hidden shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3 lg:flex">
             <h2 className="text-[13px] font-semibold">Preview</h2>
@@ -64,7 +64,7 @@ export function Editor({ initial: initialProp, live, onReload }: { initial: Proj
           </div>
           <Player media={initial.media} />
         </main>
-        <aside className="studio-pane studio-style"><StylePanel /></aside>
+        <aside className="studio-pane studio-style"><StylePanel ratio={initial.media.width / initial.media.height} /></aside>
       </div>
       <WordInspector />
       <Timeline />

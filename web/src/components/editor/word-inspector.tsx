@@ -24,6 +24,11 @@ export function WordInspector() {
   return (
     <div className="flex h-12 shrink-0 items-center gap-3 overflow-x-auto whitespace-nowrap border-t border-line bg-surface px-3">
       <span className="max-w-[180px] truncate rounded-md bg-accent px-2 py-1 text-[12.5px] font-semibold text-white" title={w.text}>{w.text}</span>
+      <label className="flex shrink-0 items-center gap-1 text-xs text-fg-2">Word color
+        <input type="color" className="size-6 cursor-pointer" aria-label="Selected word color" value={w.accentColor ?? st.style.highlightColor}
+          onChange={e => st.commit({ words: st.words.map(word => word.id === w.id ? { ...word, accentColor: e.target.value } : word) }, "accent:" + w.id)} />
+      </label>
+      {w.accentColor && <button className="text-xs text-fg-2" onClick={() => st.commit({ words: st.words.map(word => word.id === w.id ? { ...word, accentColor: undefined } : word) })}>Reset color</button>}
       <TimeField label="Start" value={w.start} onChange={(v) => st.setWordTiming(w.id, v, w.end)} onNudge={(d) => st.setWordTiming(w.id, w.start + d, w.end, `ns:${w.id}`)} />
       <TimeField label="End" value={w.end} onChange={(v) => st.setWordTiming(w.id, w.start, v)} onNudge={(d) => st.setWordTiming(w.id, w.start, w.end + d, `ne:${w.id}`)} />
       <span className="tabular hidden text-[11.5px] text-fg-3 lg:inline">{Math.round((w.end - w.start) * 1000)} ms</span>

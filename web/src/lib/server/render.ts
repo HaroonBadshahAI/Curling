@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { motionState, MOTION_FPS } from "../caption-motion";
+import { faces, captionFace } from "../caption-fonts";
 import { buildPages } from "../captions";
 import { drawCaption, type Ctx2D, type FontResolver } from "../render-caption";
 import type { CaptionPage, Project } from "../types";
@@ -15,32 +16,30 @@ export type RenderQuality = "1080p" | "original";
 
 // @napi-rs/canvas does not pick weights reliably when several files share one
 // family name, so each caption weight gets its own family on the server.
-const WEIGHT_FILES: Record<number, string> = { 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
 let fontsReady = false;
 function ensureFonts() {
   if (fontsReady) return;
-  for (const [w, name] of Object.entries(WEIGHT_FILES)) {
-    GlobalFonts.registerFromPath(path.join(CONFIG.fontsDir, `InterDisplay-${name}.otf`), `CuelineCaption${w}`);
+  for (const face of faces) {
+    if (!GlobalFonts.registerFromPath(path.join(CONFIG.fontsDir, face.file), face.alias)) throw new Error("Missing caption font " + face.file);
   }
   fontsReady = true;
 }
-export const serverFont: FontResolver = (style, px) =>
-  `${px}px "CuelineCaption${WEIGHT_FILES[style.fontWeight] ? style.fontWeight : 800}"`;
+export const serverFont: FontResolver = (style, px) => `${px}px "${captionFace(style.fontFamily, style.fontWeight).alias}"`;
 
-interface State { phase?: number; t0: number; t1: number; page: CaptionPage | null; active: string | null }
+interface State { underline?: number; phase?: number; t0: number; t1: number; page: CaptionPage | null; active: string | null }
 
 /** Every distinct on-screen caption state, in time order, covering [0, duration]. */
 export function captionStates(p: Project): State[] {
   const pages = buildPages(p.words, p.breaks);
   const states: State[] = [];
-  if (p.style.motion && p.style.motion !== "none") {
+  if ((p.style.motion && p.style.motion !== "none") || p.style.highlightMode === "underline") {
     const frames = Math.ceil(p.media.duration * MOTION_FPS);
     for (let frame = 0; frame < frames; frame++) {
       const t0 = frame / MOTION_FPS;
-      const sample = motionState(pages, t0, p.style.motion);
+      const sample = motionState(pages, t0, p.style.motion, p.style.highlightMode === "underline");
       const t1 = Math.min((frame + 1) / MOTION_FPS, p.media.duration);
       const last = states.at(-1);
-      if (last && last.page === sample.page && last.active === sample.active && (!sample.page || last.phase === sample.phase)) last.t1 = t1;
+      if (last && last.page === sample.page && last.active === sample.active && (!sample.page || (last.phase === sample.phase && last.underline === sample.underline))) last.t1 = t1;
       else states.push({ ...sample, t0, t1 });
     }
     return states;
@@ -97,11 +96,11 @@ export function startRender(id: string, quality: RenderQuality) {
       let lastFile = "";
       for (let i = 0; i < states.length; i++) {
         const s = states[i];
-        const key = s.page ? `${s.page.id}:${s.active}:${s.phase ?? 0}` : "empty";
+        const key = s.page ? `${s.page.id}:${s.active}:${s.phase ?? 0}:${s.underline ?? 1}` : "empty";
         let file = cache.get(key);
         if (!file) {
           ctx.clearRect(0, 0, w, h);
-          if (s.page) drawCaption(ctx, w, h, s.page, s.active, p.style, serverFont, s.phase);
+          if (s.page) drawCaption(ctx, w, h, s.page, s.active, p.style, serverFont, s.phase, s.underline);
           file = path.join(work, `s${cache.size}.png`);
           await fs.writeFile(file, await canvas.encode("png"));
           cache.set(key, file);

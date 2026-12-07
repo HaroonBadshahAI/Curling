@@ -1,3 +1,4 @@
+import { fontFamilies } from "../caption-fonts";
 import { authorizedWorkspace, forward, workspace } from "./worker";
 import { NotFoundError } from "./storage";
 import { DEFAULT_STYLE, type CaptionStyle, type Word } from "../types";
@@ -47,13 +48,13 @@ const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (op
 export function sanitizeStyle(v: unknown, base: CaptionStyle = DEFAULT_STYLE): CaptionStyle {
   const s = (v ?? {}) as Partial<CaptionStyle>;
   return {
-    motion: oneOf(s.motion, ["none", "pop", "rise", "reveal"] as const, base.motion ?? "none"),
-    fontFamily: oneOf(s.fontFamily, ["Inter Display", "Inter"] as const, base.fontFamily as "Inter Display"),
+    motion: oneOf(s.motion, ["none", "pop", "rise", "reveal", "cut", "dissolve"] as const, base.motion ?? "none"),
+    fontFamily: oneOf(s.fontFamily, fontFamilies, base.fontFamily as "Inter Display"),
     fontWeight: [600, 700, 800, 900].includes(Number(s.fontWeight)) ? Number(s.fontWeight) : base.fontWeight,
     fontSize: num(s.fontSize, 2, 10, base.fontSize),
     uppercase: typeof s.uppercase === "boolean" ? s.uppercase : base.uppercase,
     textColor: hex(s.textColor, base.textColor),
-    highlightMode: oneOf(s.highlightMode, ["none", "color", "box"] as const, base.highlightMode),
+    highlightMode: oneOf(s.highlightMode, ["none", "color", "box", "underline"] as const, base.highlightMode),
     highlightColor: hex(s.highlightColor, base.highlightColor),
     background: typeof s.background === "boolean" ? s.background : base.background,
     backgroundColor: hex(s.backgroundColor, base.backgroundColor),
@@ -64,6 +65,10 @@ export function sanitizeStyle(v: unknown, base: CaptionStyle = DEFAULT_STYLE): C
     maxCharsPerLine: Math.round(num(s.maxCharsPerLine, 8, 60, base.maxCharsPerLine)),
     shadow: typeof s.shadow === "boolean" ? s.shadow : base.shadow,
   };
+}
+
+function saneAccent(value: unknown) {
+  return typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value) ? { accentColor: value } : {};
 }
 
 export function sanitizeWords(v: unknown, duration: number): Word[] {
@@ -78,7 +83,7 @@ export function sanitizeWords(v: unknown, duration: number): Word[] {
     seen.add(id);
     const start = num(raw.start, 0, duration, 0);
     const end = num(raw.end, start + 0.02, duration + 0.02, start + 0.2);
-    out.push({ id, text, start, end, line: Math.round(num(raw.line, 0, 10000, 0)), confidence: num(raw.confidence, 0, 1, 1) });
+    out.push({ id, text, ...(saneAccent(raw.accentColor)), start, end, line: Math.round(num(raw.line, 0, 10000, 0)), confidence: num(raw.confidence, 0, 1, 1) });
   }
   return out.sort((a, b) => a.start - b.start);
 }

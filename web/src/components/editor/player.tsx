@@ -3,6 +3,7 @@ import { Captions, CaptionsOff, Pause, Play, Volume2, VolumeX } from "lucide-rea
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildPages, formatClock, pageAt } from "@/lib/captions";
 import { mediaUrl } from "@/lib/client/api";
+import { captionFace } from "@/lib/caption-fonts";
 import { motionState } from "@/lib/caption-motion";
 import { drawCaption, type Ctx2D } from "@/lib/render-caption";
 import type { MediaInfo } from "@/lib/types";
@@ -84,16 +85,15 @@ function CaptionOverlay({ width, height }: { width: number; height: number }) {
   const style = useEditor((s) => s.style);
   const time = useEditor((s) => s.time);
   const pages = useMemo(() => buildPages(words, breaks), [words, breaks]);
-  const [fontsReady, setFontsReady] = useState(false);
-
+  const [loadedFace, setLoadedFace] = useState("");
+  const face = captionFace(style.fontFamily, style.fontWeight).alias;
   useEffect(() => {
     let alive = true;
-    void Promise.all([600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px "Inter Display"`)))
-      .finally(() => alive && setFontsReady(true));
+    void document.fonts.load(`40px "${face}"`).then(() => { if (alive) setLoadedFace(face); });
     return () => { alive = false; };
-  }, []);
-
-  const animated = style.motion && style.motion !== "none" ? motionState(pages, time, style.motion) : null;
+  }, [face]);
+  const animated = (style.motion && style.motion !== "none") || style.highlightMode === "underline"
+    ? motionState(pages, time, style.motion, style.highlightMode === "underline") : null;
   const page = animated ? animated.page : pageAt(pages, time);
   let active: string | null = null;
   if (page) for (const w of page.words) if (w.start <= time + 0.01) active = w.id;
@@ -101,6 +101,7 @@ function CaptionOverlay({ width, height }: { width: number; height: number }) {
 
   if (animated) active = animated.active;
   const phase = animated?.phase;
+  const underline = animated?.underline;
 
   useEffect(() => {
     const c = canvas.current;
@@ -112,8 +113,8 @@ function CaptionOverlay({ width, height }: { width: number; height: number }) {
     if (c.height !== H) c.height = H;
     const ctx = c.getContext("2d") as unknown as Ctx2D;
     ctx.clearRect(0, 0, W, H);
-    if (page) drawCaption(ctx, W, H, page, active, style, undefined, phase);
-  }, [page, active, style, width, height, fontsReady, phase]);
+    if (page) drawCaption(ctx, W, H, page, active, style, undefined, phase, underline);
+  }, [page, active, style, width, height, loadedFace, phase, underline]);
 
   return <canvas ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }

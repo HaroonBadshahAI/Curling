@@ -6,14 +6,15 @@ import type { CaptionPage, CaptionStyle } from "./types";
 export const MOTION_FPS = 25;
 export const ENTRANCE_FRAMES = 7;
 
-export function motionState(pages: CaptionPage[], time: number, effect: CaptionStyle["motion"]) {
+export function motionState(pages: CaptionPage[], time: number, effect: CaptionStyle["motion"], trackUnderline = false) {
   const frame = Math.floor(time * MOTION_FPS + 1e-7);
   const t = frame / MOTION_FPS;
   const page = pageAt(pages, t);
   const word = page?.words[wordIndexAt(page.words, t)];
   const anchor = effect === "reveal" ? word?.start : page?.start;
   const phase = Math.min(ENTRANCE_FRAMES, Math.max(0, frame - Math.ceil((anchor ?? 0) * MOTION_FPS)));
-  return { page, active: word?.id ?? null, phase };
+  const underline = trackUnderline && word ? Math.min(1, Math.max(0, (t - word.start) / Math.max(0.01, word.end - word.start))) : 1;
+  return { page, active: word?.id ?? null, phase, underline };
 }
 
 export function entranceTransform(effect: CaptionStyle["motion"], phase: number) {

@@ -6,6 +6,7 @@ import { formatClock } from "@/lib/captions";
 import { LIMITS, type Project } from "@/lib/types";
 import { Button, Kbd } from "../ui/controls";
 import { toast } from "../ui/toast";
+import { ScriptGenerator } from "./script-generator";
 import { Stepper, WorkspaceHeader } from "./workspace-header";
 
 export function countWords(s: string) {
@@ -77,10 +78,11 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
 
         <section className="flex min-h-0 flex-col rounded-2xl border border-line bg-surface">
           <div className="border-b border-line px-6 py-5">
-            <h1 className="text-[17px] font-semibold">Paste the narration script</h1>
+            <h1 className="text-[17px] font-semibold">Narration script</h1>
             <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
               Use the exact words spoken in the video. Cueline keeps your spelling, punctuation and line breaks.
             </p>
+            <ScriptGenerator id={project.id} disabled={busy || preparing} apply={setScript} />
           </div>
 
           {project.error && (

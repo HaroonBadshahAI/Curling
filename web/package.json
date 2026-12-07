@@ -6,12 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prebuild": "node scripts/prepare-speech.mjs",
+    "predev": "node scripts/prepare-speech.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
     "@remotion/captions": "4.0.548",
     "@remotion/player": "4.0.548",
+    "@remotion/whisper-web": "4.0.548",
     "@vercel/sandbox": "^5.2.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.87.0",

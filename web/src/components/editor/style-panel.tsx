@@ -1,8 +1,10 @@
 "use client";
 import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_STYLE, type CaptionStyle } from "@/lib/types";
 import { ColorField, Segmented, Slider, Toggle } from "../ui/controls";
+import { captionFace, faces, fontFamilies } from "@/lib/caption-fonts";
+import { buildPages } from "@/lib/captions";
 import { MotionSwatch } from "./motion-swatch";
 import { cn } from "../ui/cn";
 import { useEditor } from "./store";
@@ -18,11 +20,25 @@ const PRESETS: { name: string; desc: string; style: Partial<CaptionStyle> }[] = 
   { name: "Pop", desc: "Each caption springs into place", style: { ...DEFAULT_LOOK, motion: "pop", background: false, highlightMode: "color", highlightColor: "#AEFF63", uppercase: true, fontWeight: 900, fontSize: 5.2 } },
   { name: "Rise", desc: "Caption lines rise and fade in", style: { ...DEFAULT_LOOK, motion: "rise", backgroundColor: "#192747", highlightMode: "none", fontWeight: 700, textColor: "#F3F5FF" } },
   { name: "Reveal", desc: "Words appear as they are spoken", style: { ...DEFAULT_LOOK, motion: "reveal", background: false, highlightMode: "color", highlightColor: "#67DFF8", fontWeight: 800 } },
+  { name: "Karaoke", desc: "An underline follows each spoken word", style: { fontFamily: "Atkinson Hyperlegible Next", fontWeight: 700, highlightMode: "underline", highlightColor: "#78E2B5" } },
+  { name: "Beat cut", desc: "One word on each beat", style: { fontFamily: "Barlow Condensed", fontWeight: 900, motion: "cut", fontSize: 7.5, uppercase: true, textColor: "#CAFF74", highlightMode: "none", background: false } },
+  { name: "Dissolve", desc: "Serif phrases fade in", style: { fontFamily: "Spectral", fontWeight: 600, motion: "dissolve", fontSize: 4.8, textColor: "#FFF4ED", highlightMode: "none", background: false } },
+  { name: "Marker", desc: "A typewriter face with a moving marker", style: { fontFamily: "IBM Plex Mono", fontWeight: 600, background: true, highlightMode: "box", highlightColor: "#254F82" } },
 ];
 
-export function StylePanel() {
+export function StylePanel({ ratio }: { ratio: number }) {
   const [preview, setPreview] = useState<string | null>(null);
   const style = useEditor((s) => s.style);
+  const words = useEditor(s => s.words);
+  const breaks = useEditor(s => s.breaks);
+  const selected = useEditor(s => s.selectedId);
+  const pages = useMemo(() => buildPages(words, breaks), [words, breaks]);
+  const [sampleMode, setSampleMode] = useState("selected");
+  const sample = useMemo(() => {
+    if (sampleMode === "longest") return pages.reduce((a, b) => a.words.map(w => w.text).join(" ").length >= b.words.map(w => w.text).join(" ").length ? a : b, pages[0]);
+    return pages.find(p => p.words.some(w => w.id === selected)) ?? pages[0];
+  }, [pages, selected, sampleMode]);
+  const [playSample, setPlaySample] = useState(false);
   const set = (patch: Partial<CaptionStyle>, key?: string) => useEditor.getState().setStyle(patch, key);
   const reflow = (patch: Partial<CaptionStyle>) => useEditor.getState().reflow(patch);
 
@@ -35,22 +51,35 @@ export function StylePanel() {
         <Section title="Presets">
           <div className="grid grid-cols-3 gap-2">
             {PRESETS.map((p) => (
-              <button key={p.name} title={p.desc} aria-label={p.name} onPointerEnter={() => setPreview(p.name)} onPointerLeave={() => setPreview(null)} onFocus={() => setPreview(p.name)} onBlur={() => setPreview(null)} onClick={() => set(p.style)}
+              <button key={p.name} title={p.desc} aria-label={p.name} onPointerEnter={() => setPreview(p.name)} onPointerLeave={() => setPreview(null)} onFocus={() => setPreview(p.name)} onBlur={() => setPreview(null)} onClick={() => set({ ...DEFAULT_LOOK, ...p.style })}
                 className="focus-ring group overflow-hidden rounded-lg border border-line-2 bg-bg text-left transition-colors hover:border-[#4a4a54]">
-                {p.style.motion && p.style.motion !== "none"
-                  ? <MotionSwatch style={{ ...style, ...p.style }} animate={preview === p.name} />
-                  : <PresetThumb s={{ ...style, ...p.style }} />}
+                {sample && <MotionSwatch style={{ ...style, ...DEFAULT_LOOK, ...p.style }} page={sample} animate={preview === p.name} />}
                 <span className="block px-2 py-1.5 text-[11.5px] font-medium text-fg-2 group-hover:text-fg">{p.name}</span>
               </button>
             ))}
           </div>
         </Section>
 
-        <Section title="Text">
+        {sample && <Section title="Caption preview">
+          <div className="flex items-center justify-between">
+            <select aria-label="Preview caption" className="rounded bg-surface-2 p-1 text-xs" value={sampleMode} onChange={e => setSampleMode(e.target.value)}>
+              <option value="selected">Selected caption</option><option value="longest">Longest caption</option>
+            </select>
+            <button className="text-xs text-accent" onClick={() => setPlaySample(!playSample)}>{playSample ? "Pause" : "Play sample"}</button>
+          </div>
+          <MotionSwatch style={style} page={sample} ratio={ratio} animate={playSample} />
+        </Section>}
+        <Section title="Typography">
+          <Row label="Font"><select aria-label="Caption font" className="w-full rounded-lg border border-line-2 bg-bg p-2 text-sm" value={style.fontFamily} onChange={e => set({ fontFamily: e.target.value, fontWeight: captionFace(e.target.value, style.fontWeight).weight })}>
+            {fontFamilies.map(f => <option key={f}>{f}</option>)}
+          </select></Row>
+          <Row label="Motion"><select aria-label="Caption motion" className="w-full rounded-lg border border-line-2 bg-bg p-2 text-sm" value={style.motion ?? "none"} onChange={e => set({ motion: e.target.value as CaptionStyle["motion"] })}>
+            {Object.entries({ none: "Still", pop: "Pop", rise: "Rise", reveal: "Word reveal", cut: "Beat cut", dissolve: "Phrase dissolve" }).map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+          </select></Row>
           <Row label="Size"><Slider label="Text size" value={style.fontSize} min={2.4} max={8} step={0.1} onChange={(v) => set({ fontSize: v }, "fontSize")} format={(v) => v.toFixed(1)} /></Row>
           <Row label="Weight">
-            <Segmented size="sm" value={String(style.fontWeight)} onChange={(v) => set({ fontWeight: Number(v) })}
-              options={[{ value: "600", label: "Semi" }, { value: "700", label: "Bold" }, { value: "800", label: "Extra" }, { value: "900", label: "Black" }]} />
+            <Segmented size="sm" value={String(captionFace(style.fontFamily, style.fontWeight).weight)} onChange={(v) => set({ fontWeight: Number(v) })}
+              options={[{ value: "600", label: "Semi" }, { value: "700", label: "Bold" }, { value: "800", label: "Extra" }, { value: "900", label: "Black" }].filter(o => faces.some(f => f.family === style.fontFamily && f.weight === Number(o.value)))} />
           </Row>
           <Row label="Uppercase" inline><Toggle label="Uppercase" checked={style.uppercase} onChange={(v) => set({ uppercase: v })} /></Row>
           <Row label="Color"><ColorField label="Text color" value={style.textColor} onChange={(v) => set({ textColor: v }, "textColor")} /></Row>
@@ -59,7 +88,7 @@ export function StylePanel() {
 
         <Section title="Active word">
           <Segmented value={style.highlightMode} onChange={(v) => set({ highlightMode: v })}
-            options={[{ value: "none", label: "Off" }, { value: "color", label: "Color" }, { value: "box", label: "Box" }]} />
+            options={[{ value: "none", label: "Off" }, { value: "color", label: "Color" }, { value: "box", label: "Box" }, { value: "underline", label: "Line" }]} />
           {style.highlightMode !== "none" && (
             <Row label="Highlight"><ColorField label="Highlight color" value={style.highlightColor} onChange={(v) => set({ highlightColor: v }, "hl")} /></Row>
           )}
@@ -110,26 +139,6 @@ function Row({ label, inline, children }: { label: string; inline?: boolean; chi
     <div className={cn(inline ? "flex items-center justify-between" : "space-y-1.5")}>
       <span className="block text-[12.5px] text-fg-2">{label}</span>
       {children}
-    </div>
-  );
-}
-
-function PresetThumb({ s }: { s: CaptionStyle }) {
-  return (
-    <div className="flex h-14 items-center justify-center bg-[linear-gradient(135deg,#2a2a31,#17171b)]">
-      <span className="rounded px-1.5 py-0.5 text-[10px] leading-none"
-        style={{
-          fontFamily: '"Inter Display", Inter, sans-serif', fontWeight: s.fontWeight, color: s.textColor,
-          background: s.background ? `${s.backgroundColor}${Math.round(s.backgroundOpacity * 255).toString(16).padStart(2, "0")}` : "transparent",
-          textShadow: !s.background && s.shadow ? "0 1px 3px rgba(0,0,0,.7)" : undefined,
-          textTransform: s.uppercase ? "uppercase" : undefined,
-        }}>
-        so <span style={{
-          color: s.highlightMode === "color" ? s.highlightColor : s.textColor,
-          background: s.highlightMode === "box" ? s.highlightColor : "transparent",
-          borderRadius: 2, padding: s.highlightMode === "box" ? "0 2px" : 0,
-        }}>easy</span>
-      </span>
     </div>
   );
 }
