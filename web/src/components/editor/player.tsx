@@ -3,6 +3,7 @@ import { Captions, CaptionsOff, Pause, Play, Volume2, VolumeX } from "lucide-rea
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildPages, formatClock, pageAt } from "@/lib/captions";
 import { mediaUrl } from "@/lib/client/api";
+import { motionState } from "@/lib/caption-motion";
 import { drawCaption, type Ctx2D } from "@/lib/render-caption";
 import type { MediaInfo } from "@/lib/types";
 import { IconButton, Menu, MenuItem } from "../ui/controls";
@@ -92,10 +93,14 @@ function CaptionOverlay({ width, height }: { width: number; height: number }) {
     return () => { alive = false; };
   }, []);
 
-  const page = pageAt(pages, time);
+  const animated = style.motion && style.motion !== "none" ? motionState(pages, time, style.motion) : null;
+  const page = animated ? animated.page : pageAt(pages, time);
   let active: string | null = null;
   if (page) for (const w of page.words) if (w.start <= time + 0.01) active = w.id;
   if (page && !active) active = page.words[0].id;
+
+  if (animated) active = animated.active;
+  const phase = animated?.phase;
 
   useEffect(() => {
     const c = canvas.current;
@@ -107,8 +112,8 @@ function CaptionOverlay({ width, height }: { width: number; height: number }) {
     if (c.height !== H) c.height = H;
     const ctx = c.getContext("2d") as unknown as Ctx2D;
     ctx.clearRect(0, 0, W, H);
-    if (page) drawCaption(ctx, W, H, page, active, style);
-  }, [page, active, style, width, height, fontsReady]);
+    if (page) drawCaption(ctx, W, H, page, active, style, undefined, phase);
+  }, [page, active, style, width, height, fontsReady, phase]);
 
   return <canvas ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }

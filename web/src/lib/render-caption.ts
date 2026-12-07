@@ -1,6 +1,7 @@
 // One caption renderer for both the browser preview (<canvas>) and the server
 // export (@napi-rs/canvas). Keeping this single source of truth guarantees the
 // exported video looks exactly like the editor preview.
+import { entranceTransform, ENTRANCE_FRAMES } from "./caption-motion";
 import { displayText, layoutLines } from "./captions";
 import type { CaptionPage, CaptionStyle } from "./types";
 
@@ -20,6 +21,8 @@ export interface Ctx2D {
   beginPath(): void;
   roundRect(x: number, y: number, w: number, h: number, r: number): void;
   fill(): void;
+  translate(x: number, y: number): void;
+  scale(x: number, y: number): void;
   save(): void;
   restore(): void;
   clearRect(x: number, y: number, w: number, h: number): void;
@@ -52,6 +55,7 @@ export function drawCaption(
   activeWordId: string | null,
   style: CaptionStyle,
   resolveFont: FontResolver = defaultFont,
+  phase = ENTRANCE_FRAMES,
 ): CaptionBox | null {
   if (!page.words.length) return null;
   const lines = layoutLines(page.words, style.maxCharsPerLine);
@@ -91,6 +95,16 @@ export function drawCaption(
   const box: CaptionBox = { x: W / 2 - boxW / 2, y: top - bgPadY, w: boxW, h: blockH + bgPadY * 2 };
 
   ctx.save();
+  const motion = entranceTransform(style.motion, phase);
+  if (style.motion === "pop" || style.motion === "rise") {
+    const centerY = top + blockH / 2;
+    ctx.translate(W / 2, centerY + motion.rise * fontPx);
+    ctx.scale(motion.scale, motion.scale);
+    ctx.translate(-W / 2, -centerY);
+    ctx.globalAlpha *= motion.opacity;
+  }
+  const activeIndex = page.words.findIndex(word => word.id === activeWordId);
+  let wordIndex = 0;
   if (style.background) {
     ctx.fillStyle = hexToRgba(style.backgroundColor, style.backgroundOpacity);
     ctx.beginPath();
@@ -109,6 +123,16 @@ export function drawCaption(
     line.forEach((w, wi) => {
       const ww = lm.widths[wi];
       const isActive = w.id === activeWordId;
+      const index = wordIndex++;
+      if (style.motion === "reveal" && index > activeIndex) {
+        x += ww + m.pad * 2 + m.space;
+        return;
+      }
+      ctx.save();
+      if (style.motion === "reveal" && isActive) {
+        ctx.translate(0, motion.rise * fontPx);
+        ctx.globalAlpha *= motion.opacity;
+      }
       if (isActive && style.highlightMode === "box") {
         ctx.fillStyle = style.highlightColor;
         ctx.beginPath();
@@ -126,6 +150,7 @@ export function drawCaption(
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.shadowColor = "transparent";
+      ctx.restore();
       x += ww + m.pad * 2 + m.space;
     });
   });

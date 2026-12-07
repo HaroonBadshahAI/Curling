@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import { motionState, MOTION_FPS } from "../caption-motion";
 import { buildPages } from "../captions";
 import { drawCaption, type Ctx2D, type FontResolver } from "../render-caption";
 import type { CaptionPage, Project } from "../types";
@@ -26,12 +27,24 @@ function ensureFonts() {
 export const serverFont: FontResolver = (style, px) =>
   `${px}px "CuelineCaption${WEIGHT_FILES[style.fontWeight] ? style.fontWeight : 800}"`;
 
-interface State { t0: number; t1: number; page: CaptionPage | null; active: string | null }
+interface State { phase?: number; t0: number; t1: number; page: CaptionPage | null; active: string | null }
 
 /** Every distinct on-screen caption state, in time order, covering [0, duration]. */
 export function captionStates(p: Project): State[] {
   const pages = buildPages(p.words, p.breaks);
   const states: State[] = [];
+  if (p.style.motion && p.style.motion !== "none") {
+    const frames = Math.ceil(p.media.duration * MOTION_FPS);
+    for (let frame = 0; frame < frames; frame++) {
+      const t0 = frame / MOTION_FPS;
+      const sample = motionState(pages, t0, p.style.motion);
+      const t1 = Math.min((frame + 1) / MOTION_FPS, p.media.duration);
+      const last = states.at(-1);
+      if (last && last.page === sample.page && last.active === sample.active && (!sample.page || last.phase === sample.phase)) last.t1 = t1;
+      else states.push({ ...sample, t0, t1 });
+    }
+    return states;
+  }
   let t = 0;
   for (const page of pages) {
     if (page.start > t + 1e-3) states.push({ t0: t, t1: page.start, page: null, active: null });
@@ -84,11 +97,11 @@ export function startRender(id: string, quality: RenderQuality) {
       let lastFile = "";
       for (let i = 0; i < states.length; i++) {
         const s = states[i];
-        const key = s.page ? `${s.page.id}:${s.active}` : "empty";
+        const key = s.page ? `${s.page.id}:${s.active}:${s.phase ?? 0}` : "empty";
         let file = cache.get(key);
         if (!file) {
           ctx.clearRect(0, 0, w, h);
-          if (s.page) drawCaption(ctx, w, h, s.page, s.active, p.style, serverFont);
+          if (s.page) drawCaption(ctx, w, h, s.page, s.active, p.style, serverFont, s.phase);
           file = path.join(work, `s${cache.size}.png`);
           await fs.writeFile(file, await canvas.encode("png"));
           cache.set(key, file);

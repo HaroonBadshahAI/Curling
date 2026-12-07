@@ -31,6 +31,7 @@ export type CaptionPosition = "top" | "middle" | "bottom";
 export type HighlightMode = "none" | "color" | "box";
 
 export interface CaptionStyle {
+  motion?: "none" | "pop" | "rise" | "reveal";
   fontFamily: string;
   fontWeight: number;
   fontSize: number;        // % of video height
@@ -104,6 +105,7 @@ export const LIMITS = {
 };
 
 export const DEFAULT_STYLE: CaptionStyle = {
+  motion: "none",
   fontFamily: "Inter Display",
   fontWeight: 800,
   fontSize: 4.2,

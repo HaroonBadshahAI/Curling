@@ -47,6 +47,7 @@ const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (op
 export function sanitizeStyle(v: unknown, base: CaptionStyle = DEFAULT_STYLE): CaptionStyle {
   const s = (v ?? {}) as Partial<CaptionStyle>;
   return {
+    motion: oneOf(s.motion, ["none", "pop", "rise", "reveal"] as const, base.motion ?? "none"),
     fontFamily: oneOf(s.fontFamily, ["Inter Display", "Inter"] as const, base.fontFamily as "Inter Display"),
     fontWeight: [600, 700, 800, 900].includes(Number(s.fontWeight)) ? Number(s.fontWeight) : base.fontWeight,
     fontSize: num(s.fontSize, 2, 10, base.fontSize),

@@ -1,8 +1,9 @@
 "use client";
 import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DEFAULT_STYLE, type CaptionStyle } from "@/lib/types";
 import { ColorField, Segmented, Slider, Toggle } from "../ui/controls";
+import { MotionSwatch } from "./motion-swatch";
 import { cn } from "../ui/cn";
 import { useEditor } from "./store";
 
@@ -12,11 +13,15 @@ const { maxWordsPerCaption: _w, maxCharsPerLine: _c, ...DEFAULT_LOOK } = DEFAULT
 
 const PRESETS: { name: string; desc: string; style: Partial<CaptionStyle> }[] = [
   { name: "Spotlight", desc: "Dark box, highlighted word", style: DEFAULT_LOOK },
-  { name: "Clean", desc: "No box, colored active word", style: { background: false, shadow: true, highlightMode: "color", highlightColor: "#FFD23F", textColor: "#FFFFFF", fontWeight: 900, uppercase: true, fontSize: 4.6 } },
-  { name: "Subtitle", desc: "Classic, no highlight", style: { background: true, backgroundOpacity: 0.6, highlightMode: "none", fontWeight: 600, uppercase: false, fontSize: 3.4, offsetY: 10 } },
+  { name: "Clean", desc: "No box, colored active word", style: { motion: "none", background: false, shadow: true, highlightMode: "color", highlightColor: "#FFD23F", textColor: "#FFFFFF", fontWeight: 900, uppercase: true, fontSize: 4.6 } },
+  { name: "Subtitle", desc: "Classic, no highlight", style: { motion: "none", background: true, backgroundOpacity: 0.6, highlightMode: "none", fontWeight: 600, uppercase: false, fontSize: 3.4, offsetY: 10 } },
+  { name: "Pop", desc: "Each caption springs into place", style: { ...DEFAULT_LOOK, motion: "pop", background: false, highlightMode: "color", highlightColor: "#AEFF63", uppercase: true, fontWeight: 900, fontSize: 5.2 } },
+  { name: "Rise", desc: "Caption lines rise and fade in", style: { ...DEFAULT_LOOK, motion: "rise", backgroundColor: "#192747", highlightMode: "none", fontWeight: 700, textColor: "#F3F5FF" } },
+  { name: "Reveal", desc: "Words appear as they are spoken", style: { ...DEFAULT_LOOK, motion: "reveal", background: false, highlightMode: "color", highlightColor: "#67DFF8", fontWeight: 800 } },
 ];
 
 export function StylePanel() {
+  const [preview, setPreview] = useState<string | null>(null);
   const style = useEditor((s) => s.style);
   const set = (patch: Partial<CaptionStyle>, key?: string) => useEditor.getState().setStyle(patch, key);
   const reflow = (patch: Partial<CaptionStyle>) => useEditor.getState().reflow(patch);
@@ -30,9 +35,11 @@ export function StylePanel() {
         <Section title="Presets">
           <div className="grid grid-cols-3 gap-2">
             {PRESETS.map((p) => (
-              <button key={p.name} title={p.desc} onClick={() => set(p.style)}
+              <button key={p.name} title={p.desc} aria-label={p.name} onPointerEnter={() => setPreview(p.name)} onPointerLeave={() => setPreview(null)} onFocus={() => setPreview(p.name)} onBlur={() => setPreview(null)} onClick={() => set(p.style)}
                 className="focus-ring group overflow-hidden rounded-lg border border-line-2 bg-bg text-left transition-colors hover:border-[#4a4a54]">
-                <PresetThumb s={{ ...style, ...p.style } as CaptionStyle} />
+                {p.style.motion && p.style.motion !== "none"
+                  ? <MotionSwatch style={{ ...style, ...p.style }} animate={preview === p.name} />
+                  : <PresetThumb s={{ ...style, ...p.style }} />}
                 <span className="block px-2 py-1.5 text-[11.5px] font-medium text-fg-2 group-hover:text-fg">{p.name}</span>
               </button>
             ))}
