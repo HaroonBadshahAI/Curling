@@ -54,7 +54,7 @@ export function Dashboard() {
         <section className="studio-intro">
           <div className="studio-intro-copy">
             <h1 className="font-display font-extrabold">Caption<br /><span>studio</span></h1>
-            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-fg-2">Upload your video, add the narration script, and fine-tune each word on the timeline.</p>
+            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-fg-2">Upload a video with English speech to generate free, editable captions. You can also bring your own script.</p>
           </div>
           <UploadDropzone />
         </section>
@@ -150,7 +150,7 @@ function StatusPill({ p }: { p: ProjectSummary }) {
   const base = "absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur";
   if (p.status === "preparing") return <span className={`${base} bg-black/60 text-white`}><Loader2 className="size-3 animate-spin" />Preparing {p.job ? `${p.job.progress}%` : ""}</span>;
   if (p.status === "aligning") return <span className={`${base} bg-black/60 text-white`}><Loader2 className="size-3 animate-spin" />Syncing</span>;
-  if (p.status === "needs_script") return <span className={`${base} bg-black/60 text-fg-2`}><Clock className="size-3" />Needs script</span>;
+  if (p.status === "needs_script") return <span className={`${base} bg-black/60 text-fg-2`}><Clock className="size-3" />Ready to caption</span>;
   if (p.status === "error") return <span className={`${base} bg-err/80 text-white`}><AlertTriangle className="size-3" />Error</span>;
   return <span className={`${base} bg-black/60 text-white`}><Wand2 className="size-3 text-accent" />Captions ready</span>;
 }

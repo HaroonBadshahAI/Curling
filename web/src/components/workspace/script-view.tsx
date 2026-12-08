@@ -24,6 +24,7 @@ export function scriptFit(words: number, duration: number) {
 
 export function ScriptView({ project, onStarted }: { project: Project; onStarted: (p: Project) => void }) {
   const [script, setScript] = useState(project.script);
+  const [manual, setManual] = useState(Boolean(project.script || project.error));
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -32,21 +33,23 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
   const preparing = project.status === "preparing";
   const portrait = project.media.height > project.media.width;
 
-  useEffect(() => { area.current?.focus(); }, []);
+  useEffect(() => { if (manual) area.current?.focus(); }, [manual]);
 
   // Save drafts so nothing is lost on refresh.
   useEffect(() => {
-    if (script === project.script) return;
+    if (!manual || busy || script === project.script) return;
     const t = setTimeout(() => void api.patch(project.id, { script }).catch(() => undefined), 800);
     return () => clearTimeout(t);
-  }, [script, project.id, project.script]);
+  }, [script, project.id, project.script, manual, busy]);
 
-  const sync = async () => {
-    if (!words || busy || preparing) return;
+  const sync = async (text: string) => {
+    if (!text.trim() || busy || preparing) return;
     setBusy(true);
     try {
-      onStarted(await api.align(project.id, script));
+      onStarted(await api.align(project.id, text));
     } catch (e) {
+      setScript(text);
+      setManual(true);
       toast.error("Couldn't start syncing", (e as Error).message);
       setBusy(false);
     }
@@ -66,7 +69,7 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
           {preparing ? <div role="status" className="text-center">
             <Film className="mx-auto mb-3 size-6 text-accent" />
             <p className="text-sm font-semibold">{project.job?.stage ?? "Preparing preview"}</p>
-            <p className="mt-2 text-xs text-fg-2">You can add your script now.</p>
+            <p className="mt-2 text-xs text-fg-2">Your audio will be ready shortly.</p>
           </div> : <video
             src={mediaUrl(project.id, "preview")}
             poster={mediaUrl(project.id, "poster")}
@@ -77,14 +80,16 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
         </section>
 
         <section className="flex min-h-0 flex-col rounded-2xl border border-line bg-surface">
-          <div className="border-b border-line px-6 py-5">
-            <h1 className="text-[17px] font-semibold">Narration script</h1>
-            <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
-              Use the exact words spoken in the video. Cueline keeps your spelling, punctuation and line breaks.
+          <div className={manual ? "border-b border-line px-6 py-5" : "my-auto px-6 py-10 sm:px-10"}>
+            <h1 className="font-display text-2xl font-bold">{manual ? "Use your own script" : "Create captions"}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-fg-2">
+              {manual ? "Paste or import the exact words spoken in the video." : "Turn the speech in this video into timed captions for free. You can correct any words in the editor."}
             </p>
-            <ScriptGenerator id={project.id} disabled={busy || preparing} apply={setScript} />
+            {!manual && !busy && <ScriptGenerator id={project.id} preparing={preparing} onTranscript={sync} />}
+            {!manual && busy && <p role="status" className="mt-3 text-sm text-fg-2">Starting caption timing…</p>}
+            {!busy && <button type="button" className="focus-ring mt-4 rounded text-sm font-medium text-fg-2 underline underline-offset-4 hover:text-fg"
+              onClick={() => setManual(!manual)}>{manual ? "Generate from video instead" : "Use my own script"}</button>}
           </div>
-
           {project.error && (
             <div role="alert" className="mx-6 mt-4 flex gap-2.5 rounded-lg border border-err/30 bg-err/10 px-3 py-2.5 text-[12.5px] text-err">
               <AlertTriangle className="mt-px size-4 shrink-0" />
@@ -92,13 +97,15 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
             </div>
           )}
 
+          {manual && <>
           <div className="flex min-h-0 flex-1 flex-col px-6 pt-4">
             <textarea
               ref={area}
+              aria-label="Narration script"
               value={script}
               maxLength={LIMITS.maxScriptChars}
               onChange={(e) => setScript(e.target.value)}
-              onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void sync(); }}
+              onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void sync(script); }}
               placeholder="Paste the words spoken in your video…"
               spellCheck
               className="focus-ring min-h-[220px] flex-1 resize-none rounded-xl border border-line-2 bg-bg p-4 text-[14.5px] leading-[1.7] text-fg placeholder:text-fg-3/70"
@@ -126,11 +133,12 @@ export function ScriptView({ project, onStarted }: { project: Project; onStarted
             </ul>
             <div className="flex items-center justify-between">
               <span className="hidden items-center gap-1.5 text-[12px] text-fg-3 sm:flex"><Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> to sync</span>
-              <Button variant="primary" size="lg" onClick={sync} loading={busy} disabled={!words || preparing} icon={<Sparkles className="size-4" />}>
+              <Button variant="primary" size="lg" onClick={() => void sync(script)} loading={busy} disabled={!words || preparing} icon={<Sparkles className="size-4" />}>
                 {preparing ? "Preparing preview…" : "Sync captions"}
               </Button>
             </div>
           </div>
+          </>}
         </section>
       </main>
     </div>

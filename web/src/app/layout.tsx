@@ -4,8 +4,8 @@ import { captionFontCss } from "@/lib/caption-fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Cueline — word-perfect captions", template: "%s · Cueline" },
-  description: "Upload a video and its script. Cueline syncs every word of your captions to the voiceover.",
+  title: { default: "Cueline — free video captions", template: "%s · Cueline" },
+  description: "Generate free English captions from your video. Edit the words, choose a style, and export your clip without creating an account.",
 };
 
 export const viewport: Viewport = { themeColor: "#09090b", colorScheme: "dark" };

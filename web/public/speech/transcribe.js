@@ -5,8 +5,8 @@ self.onmessage = async ({ data: samples }) => {
   const status = message => self.postMessage({ status: message });
   try {
     status("Loading English speech model…");
-    const cache = await caches.open("cueline-whisper-q5-v1");
-    const cached = await cache.match(modelUrl);
+    const cache = await self.caches?.open("cueline-whisper-q5-v1").catch(() => undefined);
+    const cached = await cache?.match(modelUrl).catch(() => undefined);
     const response = cached ?? await fetch(modelUrl);
     if (!response.ok) throw new Error("Could not download the speech model.");
     const bytes = await response.arrayBuffer();
@@ -14,7 +14,7 @@ self.onmessage = async ({ data: samples }) => {
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       const hex = Array.from(digest, n => n.toString(16).padStart(2, "0")).join("");
       if (hex !== "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b") throw new Error("Incomplete model download. Try again.");
-      await cache.put(modelUrl, new Response(bytes)).catch(() => undefined);
+      await cache?.put(modelUrl, new Response(bytes)).catch(() => undefined);
     }
     status("Transcribing on this device…");
     const print = line => {

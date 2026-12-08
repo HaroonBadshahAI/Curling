@@ -69,7 +69,7 @@ function FullMessage({ title, body }: { title: string; body: string }) {
         </div>
         <h1 className="mt-4 text-[18px] font-semibold">{title}</h1>
         <p className="mt-2 text-[13.5px] leading-relaxed text-fg-2">{body}</p>
-        <Link href="/"><Button className="mt-6" icon={<ArrowLeft className="size-4" />}>Back to projects</Button></Link>
+        <Link href="/studio"><Button className="mt-6" icon={<ArrowLeft className="size-4" />}>Back to projects</Button></Link>
       </div>
     </div>
   );

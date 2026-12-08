@@ -6,7 +6,7 @@ import { LogoMark } from "../brand/logo";
 export function WorkspaceHeader({ title, subtitle, right }: { title: ReactNode; subtitle?: ReactNode; right?: ReactNode }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
-      <Link href="/" className="focus-ring flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-fg-2 hover:bg-surface-3 hover:text-fg" aria-label="Back to projects">
+      <Link href="/studio" className="focus-ring flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-fg-2 hover:bg-surface-3 hover:text-fg" aria-label="Back to projects">
         <ArrowLeft className="size-4" />
         <LogoMark size={22} />
       </Link>
@@ -21,7 +21,7 @@ export function WorkspaceHeader({ title, subtitle, right }: { title: ReactNode; 
 }
 
 export function Stepper({ step }: { step: 1 | 2 | 3 }) {
-  const items = ["Upload", "Script", "Sync & edit"];
+  const items = ["Upload", "Captions", "Edit & export"];
   return (
     <ol className="hidden items-center gap-2 md:flex" aria-label="Progress">
       {items.map((label, i) => {
